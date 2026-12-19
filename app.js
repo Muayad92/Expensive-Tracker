@@ -1,7 +1,7 @@
 // رقم إصدار التطبيق: يظهر أسفل صفحة "المزيد" حتى تعرف أن التحديث وصل.
 // مع كل تحديث: ارفع الرقم وغيّر التاريخ، وارفع CACHE في sw.js
-const APP_VERSION = "1.0.0";
-const APP_RELEASED = "2026-11-15";
+const APP_VERSION = "1.1.0";
+const APP_RELEASED = "2026-12-19";
 
 // مفاتيح التخزين في المتصفح
 const STORAGE_KEY = "expenses";
@@ -513,7 +513,7 @@ function renderIncome(inc) {
   if (inc.recurringId) title.appendChild(el("span", "tag", "ثابت"));
   info.appendChild(title);
   if (inc.note) info.appendChild(el("div", "expense-meta", inc.note));
-  row.append(badge, info, el("div", "expense-amount income-amount", `+${fmtNum(inc.amount)}`));
+  row.append(badge, info, el("div", "expense-amount income-amount", `+${fmtNum(inc.amount)}`), rowEditBtn(() => openForm(inc, "income")));
   item.append(back, row);
   enableSwipe(item, row, () => deleteIncome(inc.id));
   return item;
@@ -610,10 +610,26 @@ function renderExpense(exp) {
   const amount = el("div", "expense-amount", fmtNum(exp.amount));
   if (work) amount.appendChild(el("div", "expense-hours", workTime(exp.amount)));
 
-  row.append(catBadge(cat), info, amount);
+  row.append(catBadge(cat), info, amount, rowEditBtn(open));
   item.append(back, row);
   if (!linked) enableSwipe(item, row, () => deleteExpense(exp.id));
   return item;
+}
+
+// زر "تعديل" (قلم) ظاهر في كل سطر مصروف أو دخل، بدل الاعتماد على الضغط على السطر فقط
+function rowEditBtn(onEdit) {
+  const btn = el("button", "row-edit-btn");
+  btn.type = "button";
+  btn.title = "تعديل";
+  btn.setAttribute("aria-label", "تعديل");
+  btn.appendChild(icon("pencil", "sm"));
+  // لا نريد أن يبدأ السحب (الحذف) أو يُفتح السطر مرتين
+  btn.addEventListener("pointerdown", (event) => event.stopPropagation());
+  btn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    onEdit();
+  });
+  return btn;
 }
 
 // السحب أفقياً لأكثر من ثلث العرض يحذف المصروف (والحذف فيه "تراجع")
