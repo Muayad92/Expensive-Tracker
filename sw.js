@@ -1,6 +1,6 @@
 // يحفظ ملفات التطبيق في الجوال حتى يعمل بدون إنترنت
 // يتغير مع كل تحديث (ومعه APP_VERSION في app.js)
-const CACHE = "masarifi-v31";
+const CACHE = "masarifi-v32";
 const FILES = [
   "./",
   "index.html",
@@ -40,8 +40,11 @@ self.addEventListener("activate", (event) => {
 // مع الإنترنت: يجلب أحدث نسخة ويحفظها. بدون إنترنت: يستخدم النسخة المحفوظة
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  // ملفات التطبيق نفسه تُجلب بدون كاش المتصفح، حتى يظهر أي تحديث فوراً بدل الانتظار 10 دقائق
+  const url = new URL(event.request.url);
+  const request = url.origin === self.location.origin ? new Request(url.href, { cache: "no-cache" }) : event.request;
   event.respondWith(
-    fetch(event.request)
+    fetch(request)
       .then((response) => {
         const copy = response.clone();
         caches.open(CACHE).then((cache) => cache.put(event.request, copy));
