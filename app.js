@@ -1,6 +1,6 @@
 // رقم إصدار التطبيق: يظهر أسفل صفحة "المزيد" حتى تعرف أن التحديث وصل.
 // مع كل تحديث: ارفع الرقم وغيّر التاريخ، وارفع CACHE في sw.js
-const APP_VERSION = "1.2.0";
+const APP_VERSION = "1.3.0";
 const APP_RELEASED = "2026-12-19";
 
 // مفاتيح التخزين في المتصفح
@@ -401,8 +401,13 @@ function render() {
 
   renderBackupStatus();
 
-  // الترويسة
-  const monthTotal = monthExpenses.reduce((sum, e) => sum + e.amount, 0);
+  // الترويسة: أقساط السلفة ادخار، فلا تدخل في "صرفت هذا الشهر" ولا في الميزانية
+  const spending = monthExpenses.filter((e) => !e.jamiyaId);
+  const monthTotal = spending.reduce((sum, e) => sum + e.amount, 0);
+  const jamiyaTotal = monthExpenses.reduce((sum, e) => sum + (e.jamiyaId ? e.amount : 0), 0);
+  const jamiyaNote = $("jamiya-month-note");
+  jamiyaNote.hidden = jamiyaTotal === 0;
+  if (jamiyaTotal) jamiyaNote.replaceChildren(icon("piggy-bank", "sm"), ` قسط السلفة ${formatMoney(jamiyaTotal)} (ادخار، غير محسوب هنا)`);
   monthNameEl.textContent = periodLabel(viewMonth);
   $("list-month-name").textContent = periodLabel(viewMonth);
   setMoney(monthTotalEl, monthTotal);
@@ -415,7 +420,7 @@ function render() {
   setupWorkBtn.hidden = Boolean(work) || expenses.length === 0;
 
   renderNetCard(monthExpenses);
-  renderBudgetSummary(monthExpenses);
+  renderBudgetSummary(spending);
   renderQuickAdd();
   renderRegretAsk();
   renderCategoryTotals(monthExpenses);

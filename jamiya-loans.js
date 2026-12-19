@@ -376,15 +376,13 @@ function toggleJamiyaPaid(j, month) {
   justPaidKey = null;
   render();
   if (paying) {
-    showToast(`سُجّل قسط ${monthLabel(month)}: ${formatMoney(j.amount)} من مصروف الشهر إلى الادخار`);
-    const exp = expenses.find((e) => e.jamiyaId === j.id && e.date.startsWith(month));
-    if (exp) notifyBudget(exp);
+    showToast(`سُجّل قسط ${monthLabel(month)}: ${formatMoney(j.amount)} ادخار (لا يدخل في الميزانية)`);
   }
 }
 
 // ===== أقساط السلفة كمصاريف =====
 
-// كل شهر مدفوع في سلفة = مصروف بتصنيف "قسط سلفة" في ذلك الشهر، يُخصم من مصروف الشهر ويُحسب ادخاراً.
+// كل شهر مدفوع في سلفة = مصروف بتصنيف "قسط سلفة" في ذلك الشهر، يُحسب ادخاراً، ولا يدخل في "صرفت هذا الشهر" ولا في الميزانية.
 // تُستدعى من save() في app.js، فتبقى المصاريف مطابقة للأشهر المدفوعة بعد أي تعديل أو حذف أو استرجاع
 function syncJamiyaExpenses() {
   const today = todayString();

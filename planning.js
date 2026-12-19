@@ -33,9 +33,10 @@ function meter(percent, level) {
   return bar;
 }
 
+// المجموع بدون تصنيف = الصرف الحقيقي (بدون أقساط السلفة لأنها ادخار)
 function monthSpent(month, categoryId) {
   return expenses
-    .filter((e) => periodOf(e.date) === month && (!categoryId || getCategory(e.categoryId).id === categoryId))
+    .filter((e) => periodOf(e.date) === month && (categoryId ? getCategory(e.categoryId).id === categoryId : !e.jamiyaId))
     .reduce((s, e) => s + e.amount, 0);
 }
 
@@ -200,6 +201,7 @@ function categoryBudgetRow(id, spent) {
 
 // رسالة فورية عندما يوصلك مصروف جديد إلى 80% أو يتجاوز الميزانية
 function notifyBudget(exp) {
+  if (exp.jamiyaId) return; // قسط السلفة ادخار، لا يُحسب على الميزانية
   const month = periodOf(exp.date);
   const messages = [];
   const check = (limit, spentAfter, label) => {

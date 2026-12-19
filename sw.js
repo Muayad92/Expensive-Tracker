@@ -1,6 +1,6 @@
 // يحفظ ملفات التطبيق في الجوال حتى يعمل بدون إنترنت
 // يتغير مع كل تحديث (ومعه APP_VERSION في app.js)
-const CACHE = "masarifi-v33";
+const CACHE = "masarifi-v34";
 const FILES = [
   "./",
   "index.html",
