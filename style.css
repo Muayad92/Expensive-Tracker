@@ -2460,6 +2460,11 @@ button.with-icon {
   gap: 4px 8px;
 }
 
+.turn-row .row-edit-btn {
+  width: 30px;
+  height: 30px;
+}
+
 .turn-status .link-btn {
   margin: 0;
   padding: 0 4px;

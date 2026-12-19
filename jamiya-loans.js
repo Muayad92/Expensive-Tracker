@@ -125,7 +125,9 @@ function sanitizeJamiya(j) {
     clean.turns = Array.from({ length: clean.shares }, (_, i) => {
       const t = j.turns[i] || {};
       const turn = Math.round(t.turn);
-      return { turn: turn >= 1 && turn <= members ? turn : null, receivedOn: DATE_RE.test(t.receivedOn) ? t.receivedOn : null };
+      const clean = { turn: turn >= 1 && turn <= members ? turn : null, receivedOn: DATE_RE.test(t.receivedOn) ? t.receivedOn : null };
+      if (typeof t.label === "string" && t.label.trim()) clean.label = t.label.trim().slice(0, 30);
+      return clean;
     });
     if (!(clean.shareAmount > 0)) return null;
   } else {
@@ -289,7 +291,7 @@ function renderJamiya(j) {
   const turnList = el("ul", "turn-list");
   j.turns.forEach((t, k) => {
     const li = el("li", "turn-row");
-    li.appendChild(el("span", "turn-name", j.shares > 1 ? `الاسم ${k + 1}` : "اسمي"));
+    li.appendChild(el("span", "turn-name", turnLabel(j, k)));
     const status = el("div", "turn-status");
     if (t.receivedOn) {
       status.appendChild(iconText("span", "check", `استلمت ${formatMoney(info.payout)} في ${ltr(t.receivedOn)}`, "good"));
@@ -313,10 +315,17 @@ function renderJamiya(j) {
       status.appendChild(el("span", "muted", "لم يظهر بالقرعة بعد"));
       const setTurn = el("button", "link-btn", "حدّد الدور");
       setTurn.type = "button";
-      setTurn.addEventListener("click", () => openJamiyaForm(j));
+      setTurn.addEventListener("click", () => openTurnForm(j, k));
       status.appendChild(setTurn);
     }
     li.appendChild(status);
+    const edit = el("button", "row-edit-btn");
+    edit.type = "button";
+    edit.title = "تعديل";
+    edit.setAttribute("aria-label", `تعديل ${turnLabel(j, k)}`);
+    edit.appendChild(icon("pencil", "sm"));
+    edit.addEventListener("click", () => openTurnForm(j, k));
+    li.appendChild(edit);
     turnList.appendChild(li);
   });
   box.appendChild(turnList);
@@ -566,7 +575,8 @@ function renderTurnSelects(turns) {
   box.innerHTML = "";
   if (!(members >= 2 && members <= 60) || !(shares >= 1 && shares <= members)) return;
   for (let k = 0; k < shares; k++) {
-    const label = el("label", "", shares > 1 ? `دور الاسم ${k + 1}` : "دوري في الاستلام");
+    const custom = editingJamiya && editingJamiya.turns[k] && editingJamiya.turns[k].label;
+    const label = el("label", "", custom ? `دور ${custom}` : shares > 1 ? `دور الاسم ${k + 1}` : "دوري في الاستلام");
     const select = el("select");
     const unknown = el("option", "", "لم يظهر بعد (قرعة)");
     unknown.value = "";
@@ -653,6 +663,7 @@ jamiyaForm.addEventListener("submit", (event) => {
   data.turns = chosen.map((turn, k) => ({
     turn,
     receivedOn: turn && oldTurns[k] && oldTurns[k].turn === turn ? oldTurns[k].receivedOn : null,
+    ...(oldTurns[k] && oldTurns[k].label ? { label: oldTurns[k].label } : {}),
   }));
 
   if (editingJamiya) {
@@ -677,6 +688,84 @@ $("jamiya-delete").addEventListener("click", () => {
 });
 
 $("add-jamiya").addEventListener("click", () => openJamiyaForm(null));
+
+// ===== تعديل اسم واحد من أسمائي: تسميته، دوره، واستلامه =====
+
+function turnLabel(j, k) {
+  const t = j.turns[k];
+  if (t && t.label) return t.label;
+  return j.shares > 1 ? `الاسم ${k + 1}` : "اسمي";
+}
+
+const turnDialog = $("turn-dialog");
+const turnSelect = $("turn-select");
+const turnReceived = $("turn-received");
+const turnReceivedDate = $("turn-received-date");
+let turnTarget = null; // { j, k }
+
+function openTurnForm(j, k) {
+  turnTarget = { j, k };
+  const t = j.turns[k];
+  const months = jamiyaInfo(j).months;
+  $("turn-form-title").textContent = `تعديل ${turnLabel(j, k)}`;
+  $("turn-label").value = t.label || "";
+  $("turn-label").placeholder = j.shares > 1 ? `الاسم ${k + 1}` : "اسمي";
+  // الأشهر المأخوذة بأسمائي الأخرى لا يمكن اختيارها
+  const takenByOthers = new Set(j.turns.filter((_, i) => i !== k).map((x) => x.turn).filter(Boolean));
+  turnSelect.innerHTML = "";
+  const none = el("option", "", "لم يظهر بالقرعة بعد (بدون دور)");
+  none.value = "";
+  turnSelect.appendChild(none);
+  for (let i = 1; i <= j.members; i++) {
+    const option = el("option", "", `الشهر ${i} · ${monthLabel(months[i - 1])}`);
+    option.value = i;
+    if (takenByOthers.has(i)) {
+      option.disabled = true;
+      option.textContent += " (اسم آخر)";
+    }
+    turnSelect.appendChild(option);
+  }
+  turnSelect.value = t.turn || "";
+  turnReceived.checked = Boolean(t.receivedOn);
+  turnReceivedDate.value = t.receivedOn || todayString();
+  updateTurnForm();
+  turnDialog.showModal();
+}
+
+function updateTurnForm() {
+  const hasTurn = Boolean(turnSelect.value);
+  $("turn-received-row").hidden = !hasTurn;
+  turnReceivedDate.closest("label").hidden = !hasTurn || !turnReceived.checked;
+}
+
+turnSelect.addEventListener("change", updateTurnForm);
+turnReceived.addEventListener("change", updateTurnForm);
+
+$("turn-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const { j, k } = turnTarget;
+  const t = j.turns[k];
+  const turn = Number(turnSelect.value) || null;
+  const label = $("turn-label").value.trim().slice(0, 30);
+  if (turn && j.turns.some((x, i) => i !== k && x.turn === turn)) {
+    alert("هذا الشهر محجوز لاسم آخر من أسمائك.");
+    return;
+  }
+  const received = Boolean(turn) && turnReceived.checked;
+  if (received && !DATE_RE.test(turnReceivedDate.value)) {
+    alert("الرجاء اختيار تاريخ الاستلام.");
+    return;
+  }
+  if (t.receivedOn && !received && !confirm("إلغاء تسجيل استلام المبلغ لهذا الاسم؟")) return;
+  t.turn = turn;
+  t.receivedOn = received ? turnReceivedDate.value : null;
+  if (label) t.label = label;
+  else delete t.label;
+  save();
+  render();
+  turnDialog.close();
+  showToast("حُفظ التعديل");
+});
 
 // ===== نموذج الدين =====
 
@@ -800,7 +889,7 @@ $("payment-form").addEventListener("submit", (event) => {
 
 // ===== التشغيل =====
 
-[jamiyaDialog, loanDialog, paymentDialog].forEach(setupDialog);
+[jamiyaDialog, loanDialog, paymentDialog, turnDialog].forEach(setupDialog);
 
 // عند فتح التطبيق: ترقية السلف القديمة (اسم واحد)، والأقساط المدفوعة سابقاً تُسجَّل مصاريف في أشهرها
 {
